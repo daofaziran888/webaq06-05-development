@@ -1,13 +1,15 @@
 const common = new Set(['P', 'STRONG', 'EM', 'BR'])
 const review = new Set([...common, 'UL', 'OL', 'LI', 'BLOCKQUOTE'])
+// 普通附注只保留字句：不保留任何标签，仅把文字按原有顺序留下。
+const note = new Set<string>()
 const discard = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT'])
 
-export type Audience = 'review' | 'public'
+export type Audience = 'review' | 'public' | 'note'
 
 export function reportContent(markup: string, audience: Audience): DocumentFragment {
   const template = document.createElement('template')
   template.innerHTML = markup
-  const allowed = audience === 'public' ? common : review
+  const allowed = audience === 'public' ? common : audience === 'note' ? note : review
   const result = document.createDocumentFragment()
 
   function append(source: Node, destination: Node) {

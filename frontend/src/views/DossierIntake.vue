@@ -13,7 +13,8 @@
     <section v-if="staged" aria-label="来件预览">
       <h3>{{ staged.carrier }} · {{ staged.report }}</h3>
       <article v-for="(item, index) in staged.items" :key="index">
-        <h4>{{ evidenceKinds[item.kind].label }} · 来源 {{ item.source }} · {{ item.audience === 'public' ? '拟公开' : '内部复核' }}</h4>
+        <h4>{{ evidenceKinds[item.kind].label }} · 来源 {{ item.source }} · {{ item.audience === 'public' ? '拟公开' : item.audience === 'note' ? '普通附注' : '内部复核' }}</h4>
+        <p class="intake-summary">{{ intakeSummary(item) }}</p>
         <DossierContent :body="item.body" audience="review" />
       </article>
       <button type="button" class="btn primary" @click="register">登记本批来件</button>
@@ -25,7 +26,7 @@
 import { ref } from 'vue'
 import { listRows } from '@/data/local-store'
 import DossierContent from './DossierContent.vue'
-import { readIntake, type Intake } from '@/dossier/intake'
+import { intakeSummary, readIntake, type Intake } from '@/dossier/intake'
 import { addEvidence, evidenceKinds, readDossier, saveDossier } from '@/dossier/records'
 
 const input = ref('')
@@ -58,14 +59,24 @@ function register() {
   if (!intake) return
   try {
     let dossier = readDossier(intake.report)
+    let fresh = 0
     for (const item of intake.items) {
       const source = listRows(item.kind).find(row => Number(row.id) === item.source && row['报告编号'] === intake.report)
       if (!source) throw new Error(`报告 ${intake.report} 缺少来源 ${item.source}。`)
-      dossier = addEvidence(dossier, item.kind, source, item.body, item.audience)
+      const before = dossier.sectionList.length
+      dossier = addEvidence(dossier, item.kind, source, item.body, item.audience, {
+        basis: item.basis,
+        signature: item.signature,
+        segment: item.segment,
+        use: item.use,
+      })
+      if (dossier.sectionList.length > before) fresh += 1
     }
     saveDossier(intake.report, dossier)
     staged.value = null
-    status.value = `${intake.carrier} 的 ${intake.items.length} 条证据已进入复核。`
+    status.value = fresh === intake.items.length
+      ? `${intake.carrier} 的 ${intake.items.length} 条证据已进入复核。`
+      : `${intake.carrier} 的 ${intake.items.length} 条证据中 ${fresh} 条新登记，其余重复回证只记一次。`
   } catch (error) {
     status.value = error instanceof Error ? error.message : '来件登记失败。'
   }
@@ -77,4 +88,5 @@ function register() {
 .intake label { display: flex; gap: .5rem; align-items: start; margin: .5rem 0; }
 .intake textarea { width: min(42rem, 70vw); }
 .intake .btn { margin-right: .5rem; }
+.intake-summary { font-size: .9rem; color: #444; }
 </style>

@@ -2,9 +2,10 @@
 
 <script setup lang="ts">
 import { ref, watchEffect } from 'vue'
-import { reportContent, type Audience } from '@/dossier/content'
+import { reportContent } from '@/dossier/content'
+import type { SectionAudience } from '@/dossier/records'
 
-const props = defineProps<{ body: string; audience: Audience }>()
+const props = defineProps<{ body: string; audience: SectionAudience }>()
 const root = ref<HTMLDivElement>()
 watchEffect(() => root.value?.replaceChildren(reportContent(props.body, props.audience)))
 </script>

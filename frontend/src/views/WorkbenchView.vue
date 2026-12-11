@@ -92,6 +92,35 @@
       </article>
     </div>
 
+    <section v-if="meta.key === 'measure'" class="site-evidence" aria-label="现场凭据受理结果">
+      <h3>现场凭据受理结果</h3>
+      <p>{{ measureEvidence.note }}</p>
+      <div v-for="group in measureEvidence.groups" :key="group.report">
+        <h4>{{ group.report }}</h4>
+        <p>{{ group.note }}</p>
+        <table class="data-table">
+          <thead><tr><th>待办</th><th>状态</th><th>受理回执</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr v-for="task in group.tasks" :key="task.key" :data-testid="`measure-pending-${group.report}-${task.key}`" :data-state="task.state">
+              <td>{{ task.label }}</td>
+              <td>{{ task.state }}</td>
+              <td>{{ task.receipt ? `${task.receipt.quote} · ${task.receipt.scope} · ${task.receipt.use === 'original' ? '补实原落实' : '独立复测'}` : '—' }}</td>
+              <td>{{ task.note }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="measureEvidence.groups.length">
+        <RouterLink to="/dossier">到报告证据包回查受理原话</RouterLink>
+      </p>
+      <ul class="acceptance-conditions">
+        <li>适用条件：现场证明须附现场签认并载明东段或西段，整条通道不能一笔签认。</li>
+        <li>适用范围：转述只证明所载段落，不能替代现场证明；西段始终要独立现场证明。</li>
+        <li>采用方式：补实原落实或独立复测二选一，同一次现场签认只能承担一次结案。</li>
+        <li>回写口径：受理结果按报告回写到处置措施待办，列出已结案与仍待核的事项。</li>
+      </ul>
+    </section>
+
     <p class="status-legend">
       <span v-for="item in statusSummary" :key="item.status" class="legend-item">
         {{ item.status }}：{{ item.count }}
@@ -173,7 +202,8 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
-import { allRows } from '@/data/local-store'
+import { allRows, listRows } from '@/data/local-store'
+import { readDossier, measurePending } from '@/dossier/records'
 import {
   getRelatedModules,
   getModuleDependencyLabel,
@@ -208,6 +238,25 @@ const statusSummary = computed(() =>
     count: rows.value.filter((row) => String(row.status) === status).length,
   })),
 )
+
+// 处置措施看现场凭据受理结果：按报告逐笔列出补实原落实/独立复测的结案与待核。
+const measureEvidence = computed(() => {
+  const groups: { report: string; note: string; tasks: ReturnType<typeof measurePending>['tasks'] }[] = []
+  for (const report of listRows('report')) {
+    const key = String(report['报告编号'] ?? '')
+    if (!key) continue
+    const dossier = readDossier(key)
+    if (!dossier.receipts.length && !dossier.sectionList.some(section => section.kind === 'measure')) continue
+    const pending = measurePending(dossier, key)
+    groups.push({ report: key, note: pending.note, tasks: pending.tasks })
+  }
+  return {
+    groups,
+    note: groups.length
+      ? '受理结果已按报告回写到待办；西段没有独立现场证明前，不能把整条通道视为已落实。'
+      : '本机尚无已受理的现场凭据。',
+  }
+})
 
 // 跨模块交互面板状态
 const crossPanelOpen = ref(true)
